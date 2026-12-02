@@ -21,6 +21,15 @@
         int num_keys, num_found, num_matched;
     } search_args_t;
 
+    typedef struct insert_args {
+        int thread_number;
+        tree_ptr_t root_p;
+        char delete_first;
+        char keys[MAX_NUM_KEYS][MAX_KEY_LEN+1];
+        char *inserted_values[MAX_NUM_KEYS];
+        int num_keys, num_deleted, num_inserted, num_duplicates;
+    } insert_args_t;
+
     typedef struct data_dict {
         char keys[TOTAL_NUM_KEYS][MAX_KEY_LEN+1];
         char values[TOTAL_NUM_KEYS][MAX_VALUE_LEN+1];

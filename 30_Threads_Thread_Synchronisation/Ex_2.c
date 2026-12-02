@@ -24,7 +24,11 @@
 
 typedef struct search_results {
     int num_searched, num_found, num_matched;
-} search_results_t, *search_results_p;
+} search_results_t;
+
+typedef struct insert_results {
+    int num_searched, num_deleted, num_inserted, num_duplicates;
+} insert_results_t;
 
 // -----------------------------------------------------------------------------
 // Global variables
@@ -174,6 +178,102 @@ static void *delete_keys(void *arg) {
     return NULL;
 }
 
+
+// -----------------------------------------------------------------------------
+// Thread function to insert selected keys into a binary tree
+// -----------------------------------------------------------------------------
+
+static void *insert_keys(void *arg) {
+    insert_args_t *arg_ptr = (insert_args_t *) arg;
+    int j;
+
+    arg_ptr -> num_deleted = 0;
+    arg_ptr -> num_inserted = 0;
+    arg_ptr -> num_duplicates = 0;
+
+    if (verbose)
+        printf("insert_keys: thread #%d started: root=%p\n",
+            arg_ptr -> thread_number,
+            (void *)arg_ptr -> root_p
+        );
+
+    for (j = 0; j < arg_ptr -> num_keys; j++) {
+
+        if (arg_ptr -> delete_first == 'Y') {
+            if (verbose)
+                printf(
+                    "Thread #%d is deleting \"%s\"\n",
+                    arg_ptr -> thread_number,
+                    arg_ptr -> keys[j]
+                );
+
+            int rc = utree_delete(
+                arg_ptr -> root_p,
+                (void *)arg_ptr -> keys[j]
+            );
+            if (!rc) {
+                arg_ptr -> num_deleted++;
+
+                if (verbose)
+                    printf("insert_keys: thread #%d key '%s' was deleted\n",
+                        arg_ptr -> thread_number,
+                        arg_ptr -> keys[j]
+                    );
+            } else {
+                error(
+                    EXIT_FAILURE,
+                    rc,
+                    "utree_delete failed for key='%s'",
+                    arg_ptr -> keys[j]
+                );
+            }
+        }
+
+        if (verbose)
+            printf(
+                "Thread #%d is inserting \"%s\"\n",
+                arg_ptr -> thread_number,
+                arg_ptr -> keys[j]
+            );
+
+        int rc = utree_add(
+            arg_ptr -> root_p,
+            (void *)arg_ptr -> keys[j],
+            (void *)arg_ptr -> inserted_values[j]
+        );
+        if (!rc) {
+            arg_ptr -> num_inserted++;
+
+            if (verbose)
+                printf("insert_keys: thread #%d key '%s' was inserted with value '%s'\n",
+                    arg_ptr -> thread_number,
+                    arg_ptr -> keys[j],
+                    arg_ptr -> inserted_values[j]
+                );
+        } else {
+            if (rc == EEXIST)
+                arg_ptr -> num_duplicates++;
+            else
+                error(
+                    EXIT_FAILURE,
+                    rc,
+                    "utree_add failed for key='%s'",
+                    arg_ptr -> keys[j]
+                );
+        }
+    }
+
+    if (verbose)
+        printf("insert_keys: thread #%d completed: root=%p, num_deleted=%d, num_inserted=%d\n",
+            arg_ptr -> thread_number,
+            (void *)arg_ptr -> root_p,
+            arg_ptr -> num_deleted,
+            arg_ptr -> num_inserted
+        );
+
+    return NULL;
+}
+
 // -----------------------------------------------------------------------------
 // Driver to spawn threads to search a binary tree
 // -----------------------------------------------------------------------------
@@ -265,7 +365,7 @@ search_results_t search_tree_3_thds(tree_ptr_t root_p, search_args_t *args) {
 // Driver to spawn threads to delete selected keys from a binary tree
 // -----------------------------------------------------------------------------
 
-search_results_t delete_tree_3_thds(tree_ptr_t root_p) {
+search_results_t delete_tree_3_thds(tree_ptr_t root_p, search_args_t *args) {
     search_results_t results = {
         .num_found = 0,
         .num_matched = 0,
@@ -275,33 +375,10 @@ search_results_t delete_tree_3_thds(tree_ptr_t root_p) {
     int thd_idx = 0;
     int line_num = 0;
 
-    search_args_t args[NUM_THDS] = {
-        { 
-            .thread_number = 0, 
-            .root_p = root_p, 
-            .num_keys = NUM_KEYS,
-            .keys = { "Apple", "Banana", "Cat" },
-            .num_found = 0
-        },
-        { 
-            .thread_number = 1, 
-            .root_p = root_p, 
-            .num_keys = NUM_KEYS,
-            .keys = { "Diamond", "Echo", "Fox" },
-            .num_found = 0
-        },
-        { 
-            .thread_number = 2, 
-            .root_p = root_p, 
-            .num_keys = NUM_KEYS,
-            .keys = { "Golf", "Banana", "Fox" },
-            .num_found = 0
-        }
-    };
-
     for (thd_idx = 0; thd_idx < NUM_THDS; thd_idx++) {
         int rc;
 
+        args[thd_idx].root_p = root_p;
         memset(args[thd_idx].returned_values, 0, NUM_KEYS * sizeof(char *));
         line_num = __LINE__ + 1;
         rc = pthread_create(
@@ -354,6 +431,90 @@ search_results_t delete_tree_3_thds(tree_ptr_t root_p) {
             );
         results.num_found += args[thd_idx].num_found;
         results.num_searched += NUM_KEYS;
+    }
+    
+    return results;
+}
+
+
+// -----------------------------------------------------------------------------
+// Driver to spawn threads to insert selected keys into a binary tree, with
+//   optional deletion preceding insertion
+// -----------------------------------------------------------------------------
+
+insert_results_t insert_tree_3_thds(
+    tree_ptr_t root_p,
+    insert_args_t *args,
+    Boolean delete_first
+) {
+    insert_results_t results = {
+        .num_searched = 0,
+        .num_deleted = 0,
+        .num_inserted = 0
+    };
+    pthread_t threads[NUM_THDS];
+    int thd_idx = 0;
+    int line_num = 0;
+
+    for (thd_idx = 0; thd_idx < NUM_THDS; thd_idx++) {
+        int rc;
+
+        args[thd_idx].delete_first = (delete_first) ? 'Y' : 'N';
+
+        args[thd_idx].root_p = root_p;
+        line_num = __LINE__ + 1;
+        rc = pthread_create(
+            &threads[thd_idx], 
+            NULL, 
+            insert_keys, 
+            &args[thd_idx]
+        );
+        if (rc) {
+            for (int j = 0; j < thd_idx; j++) {
+                pthread_join(
+                    threads[j],
+                    NULL
+                );
+            }
+            error_at_line(
+                EXIT_FAILURE,
+                rc,
+                __FILE__,
+                line_num,
+                "Unable to create thread #%d",
+                thd_idx
+            );
+        } 
+        else {
+            if (verbose)
+                printf(
+                    "insert_tree_3_thds: thread #%d created successfully\n",
+                    thd_idx
+                );
+        }
+    }
+
+    for (thd_idx = 0; thd_idx < NUM_THDS; thd_idx++) {
+        int rc;
+
+        line_num = __LINE__ + 1;
+        rc = pthread_join(
+            threads[thd_idx],
+            NULL
+        );
+        if (rc)
+            error_at_line(
+                EXIT_FAILURE,
+                rc,
+                __FILE__,
+                line_num,
+                "Unable to join thread #%d",
+                thd_idx
+            );
+        results.num_deleted += args[thd_idx].num_deleted;
+        results.num_inserted += args[thd_idx].num_inserted;
+        results.num_searched += NUM_KEYS;
+        results.num_duplicates += args[thd_idx].num_duplicates;
     }
     
     return results;
@@ -536,7 +697,7 @@ void test_case_3(tree_ptr_t root_p) {
         exit(EXIT_FAILURE);
     }
     #else
-    search_results_t results = delete_tree_3_thds(root_p);
+    search_results_t results = delete_tree_3_thds(root_p, known_args_3_thds);
     if (results.num_found != TOTAL_NUM_KEYS) {
         fprintf(
             stderr,
@@ -580,6 +741,8 @@ void build_tree(tree_ptr_t root_p, int num_keys, int key_order[], int test_case_
 
 void test_case_for_tree(tree_ptr_t root_p, int test_case_no) {
     search_results_t results;
+    insert_results_t ins_results;
+
     printf("Test case #%d-2: (Search tree) started.\n", test_case_no);
 
     #ifdef UNTHREADED
@@ -621,8 +784,31 @@ void test_case_for_tree(tree_ptr_t root_p, int test_case_no) {
 
     printf("Test case #%d-3: (Search for non-existent key) completed successfully.\n", test_case_no);
     printf("Test case #%d-4: (Insert duplicate key) started.\n", test_case_no);
+
+    ins_results = insert_tree_3_thds(root_p, new_args_3_thds, FALSE);
+    if (ins_results.num_inserted != 0) {
+        fprintf(
+            stderr,
+            "Tree inserted added %d results. Expected 0.\n",
+            ins_results.num_inserted
+        );
+        exit(EXIT_FAILURE);
+    }
+
     printf("Test case #%d-4: (Insert duplicate key) completed successfully.\n", test_case_no);
     printf("Test case #%d-5: (Delete then insert an existing key) started.\n", test_case_no);
+
+    ins_results = insert_tree_3_thds(root_p, new_args_3_thds, TRUE);
+    if (ins_results.num_inserted != ins_results.num_searched) {
+        fprintf(
+            stderr,
+            "Tree inserted added %d results. Expected %d.\n",
+            ins_results.num_inserted,
+            ins_results.num_searched
+        );
+        exit(EXIT_FAILURE);
+    }
+
     printf("Test case #%d-5: (Delete then insert an existing key) completed successfully.\n", test_case_no);
     printf("Test case #%d-6: (Delete all keys) started.\n", test_case_no);
 
@@ -638,7 +824,7 @@ void test_case_for_tree(tree_ptr_t root_p, int test_case_no) {
         exit(EXIT_FAILURE);
     }
     #else
-    results = delete_tree_3_thds(root_p);
+    results = delete_tree_3_thds(root_p, known_args_3_thds);
     if (results.num_found != TOTAL_NUM_KEYS) {
         fprintf(
             stderr,
