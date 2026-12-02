@@ -513,7 +513,7 @@ insert_results_t insert_tree_3_thds(
             );
         results.num_deleted += args[thd_idx].num_deleted;
         results.num_inserted += args[thd_idx].num_inserted;
-        results.num_searched += NUM_KEYS;
+        results.num_searched += args[thd_idx].num_keys;
         results.num_duplicates += args[thd_idx].num_duplicates;
     }
     
@@ -881,6 +881,16 @@ int main(int argc, char *argv[]) {
     build_tree(&root, NUM_TREE_NODES, bal_key_order, 4, "balanced");
     test_case_for_tree(&root, 4);
     printf("Test Case #4 (Manipulating Balanced Tree) completed successfully.\n");
+
+    printf("Test Case #5 (Manipulating Left-Skewed Binary Tree) started.\n");
+    build_tree(&root, NUM_TREE_NODES, left_skew_key_order, 5, "left-skewed");
+    test_case_for_tree(&root, 5);
+    printf("Test Case #5 (Manipulating Left-Skewed Binary Tree) completed successfully.\n");
+
+    printf("Test Case #6 (Manipulating Right-Skewed Binary Tree) started.\n");
+    build_tree(&root, NUM_TREE_NODES, right_skew_key_order, 6, "right-skewed");
+    test_case_for_tree(&root, 6);
+    printf("Test Case #6 (Manipulating Left-Skewed Binary Tree) completed successfully.\n");
     
     exit(EXIT_SUCCESS);
 }

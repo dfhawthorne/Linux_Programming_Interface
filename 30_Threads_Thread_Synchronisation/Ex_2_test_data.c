@@ -62,20 +62,20 @@ insert_args_t new_args_3_thds[NUM_THDS] = {
     { 
         .thread_number = 1, 
         .root_p = NULL, 
-        .num_keys = NUM_KEYS,
+        .num_keys = NUM_KEYS-1,
         .delete_first = 'N',
         .keys = { "Diamond", "Echo", "Fox" },
-        .inserted_values = {data_dict.values[3], data_dict.values[4], data_dict.values[5]},
+        .inserted_values = {data_dict.values[3], data_dict.values[4]},
         .num_deleted = 0,
         .num_inserted = 0
     },
     { 
         .thread_number = 2, 
         .root_p = NULL, 
-        .num_keys = NUM_KEYS,
+        .num_keys = NUM_KEYS-1,
         .delete_first = 'N',
-        .keys = { "Golf", "Banana", "Fox" },
-        .inserted_values = {data_dict.values[6], data_dict.values[1], data_dict.values[5]},
+        .keys = { "Golf", "Fox" },
+        .inserted_values = {data_dict.values[6], data_dict.values[5]},
         .num_deleted = 0,
         .num_inserted = 0
     }

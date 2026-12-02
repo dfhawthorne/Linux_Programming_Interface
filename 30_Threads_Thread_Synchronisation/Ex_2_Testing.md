@@ -14,6 +14,10 @@ library.
   - [Right-Skewed Binary Tree](#right-skewed-binary-tree)
 - [Test Case #1: Argument Validation](#test-case-1-argument-validation)
 - [Test Case #2: Searching Empty Trees](#test-case-2-searching-empty-trees)
+- [Test Case #3: Deleting a Node From an Empty Tree](#test-case-3-deleting-a-node-from-an-empty-tree)
+- [Test Case #4: Balanced Tree](#test-case-4-balanced-tree)
+- [Test Case #5: Left-Skewed Binary Tree](#test-case-5-left-skewed-binary-tree)
+- [Test Case #6: Right-Skewed Binary Tree](#test-case-6-right-skewed-binary-tree)
 
 ## Test Data
 
@@ -116,6 +120,30 @@ Using the Balance Tree described above, this test case is divided into several
 sub-cases:
 
 1. Build Balanced Tree
+1. Search tree
+1. Search for non-existent key
+1. Insert duplicate key
+1. Delete then insert an existing key
+1. Delete all keys
+
+## Test Case #5: Left-Skewed Binary Tree
+
+Using the Left-Skewed Binary Tree described above, this test case is divided into several
+sub-cases:
+
+1. Build Left-Skewed Binary Tree
+1. Search tree
+1. Search for non-existent key
+1. Insert duplicate key
+1. Delete then insert an existing key
+1. Delete all keys
+
+## Test Case #6: Right-Skewed Binary Tree
+
+Using the Right-Skewed Binary Tree described above, this test case is divided into several
+sub-cases:
+
+1. Build Right-Skewed Binary Tree
 1. Search tree
 1. Search for non-existent key
 1. Insert duplicate key
